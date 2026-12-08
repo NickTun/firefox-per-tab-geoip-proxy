@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Per-Tab GeoIP Proxy</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <img src="../../assets/icon.svg" alt="" class="brand-icon" />
+        <div>
+          <h1>GeoIP Tab Proxy</h1>
+          <p id="modeSummary" class="subtitle">Loading...</p>
+        </div>
+      </div>
+      <label class="switch" title="Enable or pause proxying globally">
+        <input type="checkbox" id="globalToggle" />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <main class="content">
+      <section id="statusBanner" class="status-banner status-direct">
+        <div class="status-top">
+          <span id="statusBadge" class="status-pill">DIRECT</span>
+          <span id="overrideTag" class="override-tag hidden">Override</span>
+        </div>
+        <div id="proxyEndpoint" class="proxy-endpoint">Direct connection</div>
+      </section>
+
+      <section class="info-card">
+        <div class="info-row">
+          <span class="label">Main Host</span>
+          <span id="hostValue" class="value mono">—</span>
+        </div>
+        <div class="info-row">
+          <span class="label">GeoIP</span>
+          <span id="geoValue" class="value">—</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Resolved IP</span>
+          <span id="ipValue" class="value mono">—</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Decision</span>
+          <span id="reasonValue" class="value reason">—</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Tab Traffic</span>
+          <span id="statsValue" class="value mono">0 proxied · 0 direct</span>
+        </div>
+      </section>
+
+      <section id="tabControls" class="controls-card">
+        <div class="controls-header">
+          <span class="section-title">This Tab Override</span>
+          <select id="overrideProxySelect" class="compact-select" aria-label="Proxy for tab override"></select>
+        </div>
+        <div class="button-row">
+          <button id="btnForceProxy" class="btn btn-primary" type="button">Force Proxy</button>
+          <button id="btnForceDirect" class="btn btn-secondary" type="button">Force Direct</button>
+          <button id="btnResetTab" class="btn btn-ghost" type="button" title="Clear override and re-evaluate">Reset</button>
+        </div>
+        <div class="quick-rule-row">
+          <button id="btnRuleProxy" class="link-btn" type="button">+ Always proxy host</button>
+          <button id="btnRuleDirect" class="link-btn" type="button">+ Always direct host</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <button id="btnReloadTab" class="btn btn-ghost btn-sm" type="button">Reload Tab</button>
+      <button id="btnOpenOptions" class="btn btn-secondary btn-sm" type="button">Settings</button>
+    </footer>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

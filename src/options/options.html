@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Per-Tab GeoIP Proxy — Settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <div class="brand">
+          <img src="../../assets/icon.svg" alt="" class="brand-icon" />
+          <div>
+            <h1>Per-Tab GeoIP Proxy</h1>
+            <p class="subtitle">
+              Route entire Firefox tabs through HTTP or SOCKS5 proxies based on each tab's main host GeoIP and domain rules.
+            </p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <label class="toggle-label">
+            <input type="checkbox" id="enabledCheckbox" />
+            <span>Extension Enabled</span>
+          </label>
+          <button id="btnSaveTop" class="btn btn-primary" type="button">Save Changes</button>
+        </div>
+      </header>
+
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+      <!-- 1. Proxy Profiles -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>1. Proxy Profiles (HTTP &amp; SOCKS5)</h2>
+            <p class="hint">
+              Configure local (e.g. <code>127.0.0.1:1080</code>, <code>127.0.0.1:8080</code>) or remote HTTP and SOCKS5 proxies. Select one as the default proxy.
+            </p>
+          </div>
+          <button id="btnAddProxy" class="btn btn-secondary" type="button">+ Add Proxy</button>
+        </div>
+        <div id="proxyList" class="stack"></div>
+      </section>
+
+      <!-- 2. GeoIP Country Rules -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>2. GeoIP Country Rules</h2>
+            <p class="hint">
+              When a tab navigates to a new main host (and no domain rule matched), its IP is resolved to a country and evaluated below.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="geoMode">GeoIP Routing Mode</label>
+            <select id="geoMode">
+              <option value="include">Proxy ONLY selected countries (Include list)</option>
+              <option value="exclude">Proxy ALL EXCEPT selected countries (Exclude list)</option>
+              <option value="disabled">Disabled (Domain rules only)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="geoProxySelect">Proxy for GeoIP Matches</label>
+            <select id="geoProxySelect"></select>
+          </div>
+        </div>
+
+        <div id="geoCountriesContainer" class="field">
+          <label for="countryInput">Selected Countries (ISO 2-letter codes, e.g. US, DE, JP, RU)</label>
+          <div class="country-adder">
+            <input
+              type="text"
+              id="countryInput"
+              placeholder="Type codes (e.g. US, GB, DE) and press Enter"
+            />
+            <select id="countryPicker" aria-label="Quick pick country"></select>
+            <button id="btnAddCountry" class="btn btn-secondary" type="button">Add</button>
+          </div>
+          <div id="countryChips" class="chips"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="failureFallback">If DNS or GeoIP Lookup Fails</label>
+            <select id="failureFallback">
+              <option value="direct">Go Direct (fail-open, recommended default)</option>
+              <option value="proxy">Use Proxy (fail-closed, useful if DNS is blocked)</option>
+            </select>
+          </div>
+
+          <div class="field checkbox-field">
+            <label class="checkbox-label">
+              <input type="checkbox" id="bypassPrivateCheckbox" />
+              <span>Bypass localhost &amp; private/LAN IPs (<code>127.0.0.1</code>, <code>192.168.x.x</code>, <code>10.x.x.x</code>, <code>::1</code>)</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Domain Rules -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>3. Domain Rules (Evaluated Before GeoIP)</h2>
+            <p class="hint">
+              First matching rule wins and skips GeoIP lookup. Supports exact hosts (<code>example.com</code>), wildcards (<code>*.example.com</code>), suffixes (<code>.ru</code>), or regex (<code>/^api\..*\.org$/</code>).
+            </p>
+          </div>
+          <button id="btnAddDomainRule" class="btn btn-secondary" type="button">+ Add Domain Rule</button>
+        </div>
+
+        <div id="domainRulesEmpty" class="empty-state hidden">
+          No domain rules configured. All non-local hosts will be decided by GeoIP rules.
+        </div>
+        <div id="domainRulesList" class="stack"></div>
+      </section>
+
+      <!-- 4. GeoIP Provider, Cache & Local CIDRs -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>4. GeoIP Lookup Provider &amp; Offline CIDRs</h2>
+            <p class="hint">
+              GeoIP requests are sent directly from the extension background (never proxied) and cached locally.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="geoProvider">GeoIP Provider</label>
+            <select id="geoProvider">
+              <option value="auto">Auto Fallback (ipwho.is → ipapi.co → ip-api.com)</option>
+              <option value="ipwho.is">ipwho.is (HTTPS)</option>
+              <option value="ipapi.co">ipapi.co (HTTPS)</option>
+              <option value="ip-api.com">ip-api.com (HTTP)</option>
+              <option value="custom">Custom JSON Endpoint</option>
+              <option value="offline">Offline Only (Local CIDR overrides only)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="cacheTtlMinutes">Cache TTL (minutes)</label>
+            <input type="number" id="cacheTtlMinutes" min="0" max="43200" step="1" />
+          </div>
+
+          <div class="field">
+            <label for="lookupTimeoutMs">Lookup Timeout (ms)</label>
+            <input type="number" id="lookupTimeoutMs" min="500" max="30000" step="100" />
+          </div>
+        </div>
+
+        <div id="customEndpointFields" class="grid-2 hidden">
+          <div class="field">
+            <label for="customEndpoint">Custom Endpoint URL Template</label>
+            <input
+              type="text"
+              id="customEndpoint"
+              placeholder="http://127.0.0.1:8088/geoip/{ip}"
+            />
+          </div>
+          <div class="field">
+            <label for="customCountryField">JSON Country Code Field Path</label>
+            <input
+              type="text"
+              id="customCountryField"
+              placeholder="country_code (or location.country.iso_code)"
+            />
+          </div>
+        </div>
+
+        <div class="cache-bar">
+          <span id="cacheStatsText" class="hint">Cache: 0 GeoIP · 0 DNS entries</span>
+          <button id="btnClearCache" class="btn btn-secondary btn-sm" type="button">Clear GeoIP Cache</button>
+        </div>
+
+        <div class="sub-section">
+          <div class="sub-header">
+            <div>
+              <h3>Local CIDR / IP Overrides (Optional, Checked Offline First)</h3>
+              <p class="hint">Map specific IPs or CIDR ranges (IPv4 or IPv6) to a 2-letter country code without external API calls.</p>
+            </div>
+            <button id="btnAddCidr" class="btn btn-secondary btn-sm" type="button">+ Add CIDR</button>
+          </div>
+          <div id="cidrList" class="stack"></div>
+        </div>
+      </section>
+
+      <!-- 5. Live Rule & GeoIP Tester -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>5. Test a Host (Live Dry-Run)</h2>
+            <p class="hint">
+              Test how the current settings on this page would route a tab whose main host is the entered hostname or IP.
+            </p>
+          </div>
+        </div>
+        <div class="tester-row">
+          <input type="text" id="testHostInput" placeholder="e.g. bbc.co.uk, example.com, or 1.1.1.1" />
+          <button id="btnTestHost" class="btn btn-primary" type="button">Test Host</button>
+        </div>
+        <pre id="testResult" class="test-result hidden"></pre>
+      </section>
+
+      <!-- 6. Backup & Save -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>6. Backup &amp; Restore</h2>
+            <p class="hint">Export your proxies, GeoIP rules, and domain rules to JSON, or import a saved configuration.</p>
+          </div>
+        </div>
+        <div class="backup-actions">
+          <button id="btnExport" class="btn btn-secondary" type="button">Export JSON</button>
+          <label class="btn btn-secondary file-btn">
+            Import JSON
+            <input type="file" id="importFileInput" accept=".json,application/json" hidden />
+          </label>
+          <button id="btnResetDefaults" class="btn btn-danger-ghost" type="button">Reset Defaults</button>
+          <div class="spacer"></div>
+          <button id="btnSaveBottom" class="btn btn-primary" type="button">Save Changes</button>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

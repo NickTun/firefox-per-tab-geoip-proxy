@@ -1,0 +1,37 @@
+{
+  "manifest_version": 2,
+  "name": "Per-Tab GeoIP Proxy",
+  "version": "1.0.0",
+  "description": "Proxy entire Firefox tabs based on the GeoIP country or domain rules of each tab's main host. Supports HTTP and SOCKS5 proxies, including local proxies.",
+  "icons": {
+    "48": "assets/icon.svg",
+    "96": "assets/icon.svg"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "per-tab-geoip-proxy@nicktun.github.io",
+      "strict_min_version": "109.0"
+    }
+  },
+  "permissions": [
+    "proxy",
+    "dns",
+    "tabs",
+    "webNavigation",
+    "storage",
+    "<all_urls>"
+  ],
+  "background": {
+    "page": "src/background/background.html",
+    "persistent": true
+  },
+  "browser_action": {
+    "default_icon": "assets/icon.svg",
+    "default_title": "Per-Tab GeoIP Proxy",
+    "default_popup": "src/popup/popup.html"
+  },
+  "options_ui": {
+    "page": "src/options/options.html",
+    "open_in_tab": true
+  }
+}
