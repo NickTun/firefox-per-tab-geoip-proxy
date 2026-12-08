@@ -59,6 +59,18 @@ A Firefox WebExtension that proxies **entire tabs** based on the **GeoIP country
 └── tests/                                # Node.js unit test suite
 ```
 
+## Building a `.xpi` Package
+
+Build an unsigned `.xpi` locally (zero external dependencies, requires Node.js 18+):
+
+```bash
+npm run build
+```
+
+This outputs `dist/firefox-per-tab-geoip-proxy-<version>.xpi`.
+
+GitHub Actions (`.github/workflows/build-xpi.yml`) also runs `npm test` and `npm run build` automatically on every push to `main` (uploading the `.xpi` as a workflow artifact) and attaches it to a GitHub Release whenever a `v*` tag is pushed.
+
 ## Running Tests
 
 Requires Node.js 18+:

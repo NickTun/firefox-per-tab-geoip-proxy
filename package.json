@@ -5,7 +5,9 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "build": "node scripts/build-xpi.mjs",
+    "package": "node scripts/build-xpi.mjs"
   },
   "engines": {
     "node": ">=18.0.0"
