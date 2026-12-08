@@ -120,13 +120,13 @@
         <div id="domainRulesList" class="stack"></div>
       </section>
 
-      <!-- 4. GeoIP Provider, Cache & Local CIDRs -->
+      <!-- 4. GeoIP Provider, Offline Database & Local CIDRs -->
       <section class="card">
         <div class="card-header">
           <div>
-            <h2>4. GeoIP Lookup Provider &amp; Offline CIDRs</h2>
+            <h2>4. GeoIP Lookup Provider &amp; Offline Database</h2>
             <p class="hint">
-              GeoIP requests are sent directly from the extension background (never proxied) and cached locally.
+              Download a global GeoIP CIDR/range database once to run all lookups <strong>100% locally</strong> (&lt;1 ms binary search, zero external API calls), or use online providers with caching.
             </p>
           </div>
         </div>
@@ -135,22 +135,23 @@
           <div class="field">
             <label for="geoProvider">GeoIP Provider</label>
             <select id="geoProvider">
-              <option value="auto">Auto Fallback (ipwho.is → ipapi.co → ip-api.com)</option>
+              <option value="auto">Auto (Local DB if downloaded → Online fallback)</option>
+              <option value="local-db">Local Downloaded Database Only (100% offline)</option>
               <option value="ipwho.is">ipwho.is (HTTPS)</option>
               <option value="ipapi.co">ipapi.co (HTTPS)</option>
               <option value="ip-api.com">ip-api.com (HTTP)</option>
               <option value="custom">Custom JSON Endpoint</option>
-              <option value="offline">Offline Only (Local CIDR overrides only)</option>
+              <option value="offline">Offline Only (Local DB + Manual CIDRs)</option>
             </select>
           </div>
 
           <div class="field">
-            <label for="cacheTtlMinutes">Cache TTL (minutes)</label>
+            <label for="cacheTtlMinutes">Online Cache TTL (minutes)</label>
             <input type="number" id="cacheTtlMinutes" min="0" max="43200" step="1" />
           </div>
 
           <div class="field">
-            <label for="lookupTimeoutMs">Lookup Timeout (ms)</label>
+            <label for="lookupTimeoutMs">Online Lookup Timeout (ms)</label>
             <input type="number" id="lookupTimeoutMs" min="500" max="30000" step="100" />
           </div>
         </div>
@@ -174,6 +175,59 @@
           </div>
         </div>
 
+        <div class="offline-db-box">
+          <div class="sub-header">
+            <div>
+              <h3>Downloadable Offline GeoIP Database</h3>
+              <p class="hint">
+                Stored locally in Firefox IndexedDB as compact binary-search tables. Checked automatically before any online API.
+              </p>
+            </div>
+            <span id="offlineDbBadge" class="db-badge db-badge-empty">Not Installed</span>
+          </div>
+
+          <div id="offlineDbStatusText" class="db-status-text">
+            No offline database downloaded yet.
+          </div>
+
+          <div class="db-controls">
+            <div class="field">
+              <label for="offlineDbPreset">Database Source</label>
+              <select id="offlineDbPreset">
+                <option value="asn-country">ASN Country (Compact — ~3.5 MB IPv4 / ~3.8 MB IPv6)</option>
+                <option value="geo-whois-asn-country">Geo-Whois-ASN Country (Recommended — ~8.2 MB IPv4 / ~12.6 MB IPv6)</option>
+                <option value="dbip-country">DB-IP Country Lite (~8.7 MB IPv4 / ~20 MB IPv6)</option>
+                <option value="custom">Custom CSV / .csv.gz URL</option>
+              </select>
+            </div>
+
+            <div class="field checkbox-field">
+              <label class="checkbox-label">
+                <input type="checkbox" id="offlineDbIncludeIpv6" checked />
+                <span>Include IPv6 ranges</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="offlineDbCustomUrlWrap" class="field hidden">
+            <label for="offlineDbCustomUrl">Custom CSV / CIDR URL (supports <code>.csv</code> or <code>.csv.gz</code>)</label>
+            <input
+              type="text"
+              id="offlineDbCustomUrl"
+              placeholder="https://example.com/geoip-country.csv.gz"
+            />
+          </div>
+
+          <div class="db-actions">
+            <button id="btnDownloadDb" class="btn btn-primary btn-sm" type="button">Download Database</button>
+            <label class="btn btn-secondary btn-sm file-btn">
+              Import Local CSV / .gz
+              <input type="file" id="importDbFileInput" accept=".csv,.txt,.gz,text/csv,application/gzip" hidden />
+            </label>
+            <button id="btnDeleteDb" class="btn btn-danger-ghost btn-sm" type="button" disabled>Delete Database</button>
+          </div>
+        </div>
+
         <div class="cache-bar">
           <span id="cacheStatsText" class="hint">Cache: 0 GeoIP · 0 DNS entries</span>
           <button id="btnClearCache" class="btn btn-secondary btn-sm" type="button">Clear GeoIP Cache</button>
@@ -182,8 +236,8 @@
         <div class="sub-section">
           <div class="sub-header">
             <div>
-              <h3>Local CIDR / IP Overrides (Optional, Checked Offline First)</h3>
-              <p class="hint">Map specific IPs or CIDR ranges (IPv4 or IPv6) to a 2-letter country code without external API calls.</p>
+              <h3>Manual Local CIDR / IP Overrides (Highest Priority)</h3>
+              <p class="hint">Override specific IPs or CIDR ranges (IPv4 or IPv6) to a 2-letter country code—checked even before the offline database.</p>
             </div>
             <button id="btnAddCidr" class="btn btn-secondary btn-sm" type="button">+ Add CIDR</button>
           </div>

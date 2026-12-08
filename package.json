@@ -1,6 +1,6 @@
 {
   "name": "firefox-per-tab-geoip-proxy",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Firefox WebExtension that proxies entire tabs based on the GeoIP country or domain rules of each tab's main host.",
   "type": "module",
   "private": true,

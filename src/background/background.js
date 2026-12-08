@@ -1,19 +1,28 @@
 import { DEFAULT_SETTINGS, STORAGE_KEY } from "../shared/constants.js";
 import { createGeoIpResolver } from "../shared/geoip.js";
+import { createOfflineGeoIpDb } from "../shared/offline-db.js";
 import { loadSettings, normalizeSettings, saveSettings } from "../shared/storage.js";
 import { TabProxyManager, formatBadgeForState } from "./tab-proxy-manager.js";
 
 let currentSettings = normalizeSettings(DEFAULT_SETTINGS);
 
-const settingsReadyPromise = loadSettings(browser.storage.local).then((loaded) => {
-  currentSettings = loaded;
-  return loaded;
+const offlineGeoIpDb = createOfflineGeoIpDb({
+  fetchImpl: globalThis.fetch.bind(globalThis),
 });
+
+const settingsReadyPromise = Promise.all([
+  loadSettings(browser.storage.local).then((loaded) => {
+    currentSettings = loaded;
+    return loaded;
+  }),
+  offlineGeoIpDb.init().catch(() => null),
+]);
 
 const geoIpResolver = createGeoIpResolver({
   dnsResolve: (hostname) => browser.dns.resolve(hostname, ["disable_ipv6"]).catch(() => browser.dns.resolve(hostname)),
   fetchImpl: globalThis.fetch.bind(globalThis),
   storage: browser.storage.local,
+  offlineDb: offlineGeoIpDb,
 });
 
 function updateTabBadge(tabId, state) {
@@ -123,6 +132,7 @@ browser.runtime.onMessage.addListener((message) => {
         return {
           settings: currentSettings,
           cacheStats: geoIpResolver.getCacheStats(),
+          dbStatus: offlineGeoIpDb.getStatus(),
         };
       }
 
@@ -132,7 +142,58 @@ browser.runtime.onMessage.addListener((message) => {
         return {
           settings: currentSettings,
           cacheStats: geoIpResolver.getCacheStats(),
+          dbStatus: offlineGeoIpDb.getStatus(),
         };
+      }
+
+      case "GET_OFFLINE_DB_STATUS": {
+        return { dbStatus: offlineGeoIpDb.getStatus() };
+      }
+
+      case "DOWNLOAD_OFFLINE_DB": {
+        try {
+          let dbStatus;
+          if (message.presetId) {
+            dbStatus = await offlineGeoIpDb.downloadPreset(message.presetId, {
+              includeIpv6: message.includeIpv6 !== false,
+            });
+          } else {
+            dbStatus = await offlineGeoIpDb.downloadUrls({
+              urls: message.urls,
+              label: message.label || "Custom GeoIP Database",
+            });
+          }
+          await geoIpResolver.clearCache();
+          await manager.reevaluateAllTrackedTabs();
+          return {
+            dbStatus,
+            cacheStats: geoIpResolver.getCacheStats(),
+          };
+        } catch (err) {
+          return { error: err?.message || "Failed to download offline GeoIP database" };
+        }
+      }
+
+      case "IMPORT_OFFLINE_DB": {
+        try {
+          const dbStatus = await offlineGeoIpDb.importCsvText(message.text, {
+            label: message.label || "Imported GeoIP CSV",
+          });
+          await geoIpResolver.clearCache();
+          await manager.reevaluateAllTrackedTabs();
+          return {
+            dbStatus,
+            cacheStats: geoIpResolver.getCacheStats(),
+          };
+        } catch (err) {
+          return { error: err?.message || "Failed to import GeoIP CSV" };
+        }
+      }
+
+      case "CLEAR_OFFLINE_DB": {
+        const dbStatus = await offlineGeoIpDb.clear();
+        await manager.reevaluateAllTrackedTabs();
+        return { dbStatus };
       }
 
       case "CLEAR_CACHE": {

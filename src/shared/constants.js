@@ -23,12 +23,39 @@ export const LOOKUP_FAILURE_ACTIONS = Object.freeze({
 });
 
 export const GEOIP_PROVIDERS = Object.freeze({
-  AUTO: "auto", // ipwho.is -> ipapi.co -> ip-api.com
+  AUTO: "auto", // Local downloaded DB (if installed) -> ipwho.is -> ipapi.co -> ip-api.com
+  LOCAL_DB: "local-db", // Downloaded offline GeoIP database only (never makes online API calls)
   IPWHOIS: "ipwho.is",
   IPAPI_CO: "ipapi.co",
   IP_API_COM: "ip-api.com",
   CUSTOM: "custom",
-  OFFLINE_ONLY: "offline",
+  OFFLINE_ONLY: "offline", // Downloaded DB + Local CIDR overrides only
+});
+
+export const OFFLINE_DB_PRESETS = Object.freeze({
+  "asn-country": {
+    id: "asn-country",
+    name: "ASN Country (Compact — ~3.5 MB IPv4 / ~3.8 MB IPv6)",
+    description: "Fastest & smallest global GeoIP database (CC0 via jsDelivr).",
+    ipv4Url: "https://cdn.jsdelivr.net/npm/@ip-location-db/asn-country/asn-country-ipv4-num.csv",
+    ipv6Url: "https://cdn.jsdelivr.net/npm/@ip-location-db/asn-country/asn-country-ipv6.csv",
+  },
+  "geo-whois-asn-country": {
+    id: "geo-whois-asn-country",
+    name: "Geo-Whois-ASN Country (Recommended — ~8.2 MB IPv4 / ~12.6 MB IPv6)",
+    description: "High-accuracy merged WHOIS + ASN + Geo dataset (CC0 via jsDelivr).",
+    ipv4Url:
+      "https://cdn.jsdelivr.net/npm/@ip-location-db/geo-whois-asn-country/geo-whois-asn-country-ipv4-num.csv",
+    ipv6Url:
+      "https://cdn.jsdelivr.net/npm/@ip-location-db/geo-whois-asn-country/geo-whois-asn-country-ipv6.csv",
+  },
+  "dbip-country": {
+    id: "dbip-country",
+    name: "DB-IP Country Lite (~8.7 MB IPv4 / ~20 MB IPv6)",
+    description: "DB-IP Lite country dataset (CC BY 4.0 via jsDelivr).",
+    ipv4Url: "https://cdn.jsdelivr.net/npm/@ip-location-db/dbip-country/dbip-country-ipv4-num.csv",
+    ipv6Url: "https://cdn.jsdelivr.net/npm/@ip-location-db/dbip-country/dbip-country-ipv6.csv",
+  },
 });
 
 export const DEFAULT_PROXY_PROFILES = [

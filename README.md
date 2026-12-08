@@ -20,11 +20,11 @@ A Firefox WebExtension that proxies **entire tabs** based on the **GeoIP country
     - *Exclude mode*: Proxy all tabs *except* those in selected countries.
     - *Disabled*: Domain rules only.
   - **Lookup Failure Fallback**: Choose fail-open (`Direct`) or fail-closed (`Proxy`) when DNS or GeoIP lookup fails.
-- **GeoIP Resolution & Caching**:
+- **Downloadable Offline GeoIP Database & Caching**:
   - Resolves hostnames via `browser.dns.resolve`.
-  - Supports **local offline CIDR/IP overrides** (IPv4 & IPv6, longest-prefix match, checked before online APIs).
-  - Supports `ipwho.is` (HTTPS), `ipapi.co` (HTTPS), `ip-api.com`, auto-fallback chain, a **custom JSON endpoint** (e.g. `http://127.0.0.1:8088/geoip/{ip}`), or **offline-only** mode.
-  - Caches DNS and GeoIP responses locally (extension background lookups always go direct so they never loop through the proxy).
+  - **One-click offline GeoIP database download** inside Settings (`ASN Country`, `Geo-Whois-ASN Country`, `DB-IP Country Lite`, custom `.csv`/`.csv.gz` URL, or local CSV file import). Compiled into compact `TypedArray` binary-search tables in Firefox IndexedDB (`<1 ms` per lookup, zero external API calls once downloaded).
+  - Supports **manual local CIDR/IP overrides** (IPv4 & IPv6, longest-prefix match, checked before the offline database and online APIs).
+  - Online fallback providers (`ipwho.is`, `ipapi.co`, `ip-api.com`, or custom JSON endpoint) with persistent TTL caching (extension background lookups always go direct so they never loop through the proxy).
 - **Toolbar Popup & Settings UI**:
   - Per-tab badge showing proxied status / country code.
   - Popup displays current tab's main host, resolved IP, GeoIP country, routing decision, request counters, per-tab Force Proxy / Force Direct / Reset controls, and one-click domain rules.
@@ -48,7 +48,8 @@ A Firefox WebExtension that proxies **entire tabs** based on the **GeoIP country
 │   │   ├── constants.js                  # Defaults, enums, country helpers
 │   │   ├── ip-utils.js                   # IPv4/IPv6 parsing, private IP & CIDR matching
 │   │   ├── rules.js                      # Domain/GeoIP evaluation & Firefox ProxyInfo builder
-│   │   ├── geoip.js                      # DNS + local CIDR + online GeoIP resolver with TTL cache
+│   │   ├── geoip.js                      # DNS + local CIDR + offline DB + online GeoIP resolver
+│   │   ├── offline-db.js                 # Downloadable CSV/.csv.gz parser, TypedArray binary search & IndexedDB store
 │   │   └── storage.js                    # Settings normalization, persistence & JSON backup
 │   ├── background/
 │   │   ├── background.html               # Persistent MV2 background page (ES module loader)

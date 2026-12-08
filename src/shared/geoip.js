@@ -150,6 +150,7 @@ export function createGeoIpResolver({
   dnsResolve,
   fetchImpl = globalThis.fetch?.bind(globalThis),
   storage = null,
+  offlineDb = null,
   now = () => Date.now(),
 } = {}) {
   const dnsCache = new Map(); // hostname -> { ip, expiresAt }
@@ -256,11 +257,23 @@ export function createGeoIpResolver({
     const provider = geoipSettings?.provider || GEOIP_PROVIDERS.AUTO;
     const timeoutMs = Number(geoipSettings?.lookupTimeoutMs) || 4000;
 
+    if (provider === GEOIP_PROVIDERS.LOCAL_DB) {
+      const installed = offlineDb?.getStatus?.()?.installed;
+      return {
+        ip,
+        countryCode: null,
+        error: installed
+          ? "IP not found in downloaded local GeoIP database"
+          : "Local GeoIP database is not downloaded yet",
+        source: GEOIP_PROVIDERS.LOCAL_DB,
+      };
+    }
+
     if (provider === GEOIP_PROVIDERS.OFFLINE_ONLY) {
       return {
         ip,
         countryCode: null,
-        error: "Offline-only mode: IP did not match any local CIDR rule",
+        error: "Offline-only mode: IP did not match local database or CIDR overrides",
         source: GEOIP_PROVIDERS.OFFLINE_ONLY,
       };
     }
@@ -326,7 +339,21 @@ export function createGeoIpResolver({
       };
     }
 
-    // 3. Cache check (keyed by IP + provider so changing providers doesn't serve stale data)
+    // 3. Downloaded local offline GeoIP database (100% local O(log N) binary search, zero network calls)
+    const provider = geoipSettings.provider || GEOIP_PROVIDERS.AUTO;
+    const shouldCheckLocalDb =
+      provider === GEOIP_PROVIDERS.AUTO ||
+      provider === GEOIP_PROVIDERS.LOCAL_DB ||
+      provider === GEOIP_PROVIDERS.OFFLINE_ONLY;
+
+    if (shouldCheckLocalDb && offlineDb) {
+      const dbMatch = offlineDb.lookupIp(cleanedIp);
+      if (dbMatch && dbMatch.countryCode) {
+        return dbMatch;
+      }
+    }
+
+    // 4. Cache check (keyed by IP + provider so changing providers doesn't serve stale data)
     const providerKey = `${geoipSettings.provider || GEOIP_PROVIDERS.AUTO}:${geoipSettings.customEndpoint || ""}`;
     const cacheKey = `${providerKey}|${cleanedIp}`;
     const currentTime = now();

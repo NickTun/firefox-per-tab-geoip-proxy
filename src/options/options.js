@@ -39,6 +39,15 @@ const el = {
   customEndpointFields: document.getElementById("customEndpointFields"),
   customEndpoint: document.getElementById("customEndpoint"),
   customCountryField: document.getElementById("customCountryField"),
+  offlineDbBadge: document.getElementById("offlineDbBadge"),
+  offlineDbStatusText: document.getElementById("offlineDbStatusText"),
+  offlineDbPreset: document.getElementById("offlineDbPreset"),
+  offlineDbIncludeIpv6: document.getElementById("offlineDbIncludeIpv6"),
+  offlineDbCustomUrlWrap: document.getElementById("offlineDbCustomUrlWrap"),
+  offlineDbCustomUrl: document.getElementById("offlineDbCustomUrl"),
+  btnDownloadDb: document.getElementById("btnDownloadDb"),
+  importDbFileInput: document.getElementById("importDbFileInput"),
+  btnDeleteDb: document.getElementById("btnDeleteDb"),
   cacheStatsText: document.getElementById("cacheStatsText"),
   btnClearCache: document.getElementById("btnClearCache"),
   cidrList: document.getElementById("cidrList"),
@@ -444,12 +453,61 @@ function renderLocalCidrs() {
   });
 }
 
+function formatBytes(bytes) {
+  if (!bytes || bytes <= 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function updateOfflineDbStatus(status) {
+  const installed = Boolean(status?.installed);
+  el.offlineDbBadge.textContent = installed ? "Installed (Local)" : "Not Installed";
+  el.offlineDbBadge.classList.toggle("db-badge-installed", installed);
+  el.offlineDbBadge.classList.toggle("db-badge-empty", !installed);
+  el.btnDeleteDb.disabled = !installed;
+
+  if (!installed) {
+    el.offlineDbStatusText.textContent =
+      "No offline database downloaded yet. Download one below for instant, 100% local GeoIP lookups.";
+    return;
+  }
+
+  const parts = [
+    status.label || "Local GeoIP DB",
+    `${(status.ipv4Count || 0).toLocaleString()} IPv4`,
+    `${(status.ipv6Count || 0).toLocaleString()} IPv6 ranges`,
+    formatBytes(status.byteSize),
+  ];
+  if (status.updatedAt) {
+    parts.push(`Updated ${new Date(status.updatedAt).toLocaleString()}`);
+  }
+  el.offlineDbStatusText.textContent = parts.join(" · ");
+}
+
+function setDbBusy(busy, message = "") {
+  el.btnDownloadDb.disabled = busy;
+  el.offlineDbPreset.disabled = busy;
+  el.offlineDbIncludeIpv6.disabled = busy;
+  el.offlineDbCustomUrl.disabled = busy;
+  el.importDbFileInput.disabled = busy;
+  if (busy) {
+    el.btnDeleteDb.disabled = true;
+    el.btnDownloadDb.textContent = message || "Downloading...";
+  } else {
+    el.btnDownloadDb.textContent = "Download Database";
+  }
+}
+
 function syncVisibility() {
   el.geoCountriesContainer.classList.toggle("hidden", draft.geoip.mode === GEOIP_MODES.DISABLED);
   el.customEndpointFields.classList.toggle(
     "hidden",
     draft.geoip.provider !== GEOIP_PROVIDERS.CUSTOM
   );
+  const isCustomDb = el.offlineDbPreset.value === "custom";
+  el.offlineDbCustomUrlWrap.classList.toggle("hidden", !isCustomDb);
+  el.offlineDbIncludeIpv6.closest(".field").classList.toggle("hidden", isCustomDb);
 }
 
 function updateCacheStats(stats) {
@@ -558,6 +616,100 @@ el.geoProvider.addEventListener("change", () => {
   syncVisibility();
 });
 
+el.offlineDbPreset.addEventListener("change", syncVisibility);
+
+el.btnDownloadDb.addEventListener("click", async () => {
+  const preset = el.offlineDbPreset.value;
+  let message;
+  if (preset === "custom") {
+    const url = el.offlineDbCustomUrl.value.trim();
+    if (!url) {
+      showToast("Enter a custom CSV or .csv.gz URL to download.", true);
+      return;
+    }
+    message = {
+      type: "DOWNLOAD_OFFLINE_DB",
+      urls: [url],
+      label: "Custom Offline DB",
+    };
+  } else {
+    message = {
+      type: "DOWNLOAD_OFFLINE_DB",
+      presetId: preset,
+      includeIpv6: el.offlineDbIncludeIpv6.checked,
+    };
+  }
+
+  setDbBusy(true, "Downloading & indexing...");
+  try {
+    const res = await browser.runtime.sendMessage(message);
+    if (res.error) {
+      showToast(`Download failed: ${res.error}`, true);
+      return;
+    }
+    updateOfflineDbStatus(res.dbStatus);
+    updateCacheStats(res.cacheStats);
+    showToast(
+      `Offline GeoIP DB ready: ${(res.dbStatus.ipv4Count || 0).toLocaleString()} IPv4 & ${(res.dbStatus.ipv6Count || 0).toLocaleString()} IPv6 ranges.`
+    );
+  } catch (err) {
+    showToast(`Download failed: ${err?.message || err}`, true);
+  } finally {
+    setDbBusy(false);
+    // Re-sync delete button enabled state from current badge
+    el.btnDeleteDb.disabled = !el.offlineDbBadge.classList.contains("db-badge-installed");
+  }
+});
+
+el.importDbFileInput.addEventListener("change", async () => {
+  const file = el.importDbFileInput.files?.[0];
+  if (!file) return;
+  setDbBusy(true, "Importing...");
+  try {
+    let text;
+    if (file.name.toLowerCase().endsWith(".gz") && typeof DecompressionStream === "function") {
+      const stream = file.stream().pipeThrough(new DecompressionStream("gzip"));
+      text = await new Response(stream).text();
+    } else {
+      text = await file.text();
+    }
+    const res = await browser.runtime.sendMessage({
+      type: "IMPORT_OFFLINE_DB",
+      text,
+      label: file.name,
+    });
+    if (res.error) {
+      showToast(`Import failed: ${res.error}`, true);
+      return;
+    }
+    updateOfflineDbStatus(res.dbStatus);
+    updateCacheStats(res.cacheStats);
+    showToast(
+      `Imported "${file.name}": ${(res.dbStatus.ipv4Count || 0).toLocaleString()} IPv4 & ${(res.dbStatus.ipv6Count || 0).toLocaleString()} IPv6 ranges.`
+    );
+  } catch (err) {
+    showToast(`Import failed: ${err?.message || err}`, true);
+  } finally {
+    el.importDbFileInput.value = "";
+    setDbBusy(false);
+    el.btnDeleteDb.disabled = !el.offlineDbBadge.classList.contains("db-badge-installed");
+  }
+});
+
+el.btnDeleteDb.addEventListener("click", async () => {
+  setDbBusy(true, "Deleting...");
+  try {
+    const res = await browser.runtime.sendMessage({ type: "CLEAR_OFFLINE_DB" });
+    updateOfflineDbStatus(res.dbStatus);
+    showToast("Offline GeoIP database deleted.");
+  } catch (err) {
+    showToast(`Failed to delete database: ${err?.message || err}`, true);
+  } finally {
+    setDbBusy(false);
+    el.btnDeleteDb.disabled = !el.offlineDbBadge.classList.contains("db-badge-installed");
+  }
+});
+
 el.btnAddCidr.addEventListener("click", () => {
   draft.geoip.localCidrs.push({ cidr: "", countryCode: "", note: "" });
   renderLocalCidrs();
@@ -658,6 +810,7 @@ async function init() {
   draft = normalizeSettings(res.settings);
   renderAll();
   updateCacheStats(res.cacheStats);
+  updateOfflineDbStatus(res.dbStatus);
 }
 
 init().catch((err) => showToast(`Failed to load settings: ${err?.message || err}`, true));
